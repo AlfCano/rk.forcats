@@ -14,7 +14,11 @@
 		</section>
 	-->
 	<settings>
+		<setting id="drop_df">
+		</setting>
 		<setting id="drop_factor">
+		</setting>
+		<setting id="drop_sfx">
 		</setting>
 		<setting id="drop_save_obj">
 		</setting>

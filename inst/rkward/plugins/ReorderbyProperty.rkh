@@ -17,9 +17,13 @@
 		</section>
 	-->
 	<settings>
+		<setting id="main_df">
+		</setting>
 		<setting id="main_factor">
 		</setting>
 		<setting id="main_func_dropdown">
+		</setting>
+		<setting id="main_sfx">
 		</setting>
 		<setting id="main_save_obj">
 		</setting>

@@ -2,8 +2,8 @@ Package: rk.forcats
 Type: Package
 Title: An RKWard plugin package for factor manipulation using the
         'forcats' library.
-Version: 0.1.8
-Date: 2026-04-18
+Version: 0.2.0
+Date: 2026-12-11
 Author: Alfonso Cano
 Maintainer: Alfonso Cano <alfonso.cano@correo.buap.mx>
 Enhances: rkward

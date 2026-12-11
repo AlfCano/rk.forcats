@@ -11,24 +11,21 @@
 		</dependencies>
 	-->
 	<logic>
-		<!--
-			<convert id="!edit!" sources="!edit!" mode="equals" standard="!edit!" />
-		-->
-		<!--
-			<connect governor="!edit!.state" client="!edit!.enabled" />
-		-->
+		<connect governor="shift_df.available" client="shift_selector.root" />
 	</logic>
 	<dialog label="Shift or Shuffle Factor Levels">
-		<row id="row_vFFCRN1SFF">
+		<row id="row_vDFOBAFFFC">
 			<varselector id="shift_selector" />
-			<column id="clm_vrsFFCRN1S">
-				<varslot id="shift_factor" label="Factor vector" source="shift_selector" required="true" />
+			<column id="clm_vDFOBAFFFC">
+				<varslot id="shift_df" label="Data Frame (Optional, for Batch &amp; Auto-Focus)" source="shift_selector" classes="data.frame" />
+				<varslot id="shift_factor" label="Factor variable(s) or vector" source="shift_selector" required="true" multi="true" />
 				<dropdown id="shift_func" label="Function">
 					<option label="Cycle levels (fct_shift)" value="fct_shift" checked="true" />
 					<option label="Randomly shuffle levels (fct_shuffle)" value="fct_shuffle" />
 				</dropdown>
 				<spinbox label="Number of positions to shift (n)" id="shift_n" initial="1" />
-				<saveobject label="Save new factor as" checkable="true" checked="true" initial="factor.shifted" id="shift_save_obj" />
+				<input label="New column suffix (Blank = overwrite, batch only)" id="shift_sfx" />
+				<saveobject label="Save result as" checkable="true" checked="true" initial="factor.shifted" id="shift_save_obj" />
 			</column>
 		</row>
 	</dialog>

@@ -15,25 +15,64 @@ local({
     ),
     about = list(
       desc = "An RKWard plugin package for factor manipulation using the 'forcats' library.",
-      version = "0.1.8",
+      version = "0.2.0",
       url = "https://github.com/AlfCano/rk.forcats",
       license = "GPL (>= 3)"
     )
   )
 
+  js_helpers <- "
+    function cleanStr(val) {
+        if(!val) return '';
+        return val.replace(/\\\\/g, '\\\\\\\\').replace(/'/g, \"\\\\'\").replace(/\"/g, '\\\\\"');
+    }
+
+    function parseVar(fullPath) {
+        if (!fullPath) return '';
+        var raw_col = '';
+        if (fullPath.indexOf('[[') > -1) {
+            var parts = fullPath.split('[[');
+            var inner = parts[1].replace(']]', '');
+            raw_col = inner.replace(/[\"']/g, '');
+        } else if (fullPath.indexOf('$') > -1) {
+            raw_col = fullPath.split('$')[1];
+        } else {
+            raw_col = fullPath;
+        }
+        return raw_col;
+    }
+
+    function emitForcats(df_id, vars_id, sfx_id, out_name, fn_expr) {
+        var df = getValue(df_id);
+        var raw_vars = getValue(vars_id);
+        if (!raw_vars) return;
+        var sfx = cleanStr(getValue(sfx_id));
+
+        if (!df || df === '') {
+            var single_vec = raw_vars.split('\\n').filter(Boolean)[0];
+            echo(out_name + ' <- ' + fn_expr.replace('__FCT__', single_vec) + '\\n');
+        } else {
+            var cols = raw_vars.split('\\n').map(parseVar).filter(Boolean);
+            if (cols.length === 0) return;
+            var cols_r = 'c(' + cols.map(function(c){ return '\"' + c + '\"'; }).join(', ') + ')';
+
+            echo(out_name + ' <- as.data.frame(' + df + ')\\n');
+            echo('for (col_nm in ' + cols_r + ') {\\n');
+            echo('  out_col <- if (\"' + sfx + '\" != \"\") paste0(col_nm, \"' + sfx + '\") else col_nm\\n');
+            echo('  ' + out_name + '[[out_col]] <- ' + fn_expr.replace('__FCT__', out_name + '[[col_nm]]') + '\\n');
+            echo('}\\n');
+        }
+    }
+  "
+
   # =========================================================================================
   # Main Plugin: Reorder Factor Levels (Simple)
   # =========================================================================================
 
-  help_main <- rk.rkh.doc(
-    title = rk.rkh.title(text = "Reorder Factor Levels by Property"),
-    summary = rk.rkh.summary(text = "Reorders factor levels based on their properties, such as frequency or order of appearance."),
-    usage = rk.rkh.usage(text = "Select a factor vector from any object, choose a reordering method, and specify a name for the new factor object.")
-  )
-
   main_selector <- rk.XML.varselector(id.name = "main_selector")
-  main_factor_slot <- rk.XML.varslot(label = "Factor vector to reorder", source = "main_selector", required = TRUE, id.name = "main_factor")
-  attr(main_factor_slot, "source_property") <- "variables"
+  main_df <- rk.XML.varslot(label = "Data Frame (Optional, for Batch & Auto-Focus)", source = "main_selector", classes = "data.frame", required = FALSE, id.name = "main_df")
+  main_factor_slot <- rk.XML.varslot(label = "Factor variable(s) or vector", source = "main_selector", multi = TRUE, required = TRUE, id.name = "main_factor")
+  main_sfx <- rk.XML.input(label = "New column suffix (Blank = overwrite, batch only)", id.name = "main_sfx")
 
   main_dropdown <- rk.XML.dropdown(label="Reordering Method", options=list(
     "By frequency" = list(val="fct_infreq", chk=TRUE),
@@ -42,35 +81,31 @@ local({
     "Reverse order" = list(val="fct_rev")
   ), id.name="main_func_dropdown")
 
-  main_save_object <- rk.XML.saveobj(label = "Save new factor as", chk = TRUE, initial = "factor.reordered", id.name = "main_save_obj")
+  main_save_object <- rk.XML.saveobj(label = "Save result as", chk = TRUE, initial = "factor.reordered", id.name = "main_save_obj")
 
   main_dialog_content <- rk.XML.dialog(
     label = "Reorder Factor Levels by Property",
     child = rk.XML.row(
-        main_selector,
-        rk.XML.col(main_factor_slot, main_dropdown, main_save_object)
+      main_selector,
+      rk.XML.col(main_df, main_factor_slot, main_dropdown, main_sfx, main_save_object)
     )
   )
 
-  js_calc_main <- "
-    function getColumnName(fullName) {
-        if (!fullName) return \"\";
-        var lastBracketPos = fullName.lastIndexOf('[[');
-        if (lastBracketPos > -1) {
-            var lastPart = fullName.substring(lastBracketPos);
-            return lastPart.match(/\\[\\[\\\"(.*?)\\\"\\]\\]/)[1];
-        } else if (fullName.indexOf('$') > -1) {
-            return fullName.substring(fullName.lastIndexOf('$') + 1);
-        } else {
-            return fullName;
-        }
-    }
-    var factor_var = getValue(\"main_factor\");
-    var func = getValue(\"main_func_dropdown\");
-    var save_name = getValue(\"main_save_obj.objectname\");
+  logic_main <- rk.XML.logic(
+    rk.XML.connect(governor = main_df, get = "available", client = main_selector, set = "root")
+  )
 
-    echo('factor.reordered <- ' + func + '(' + factor_var + ')\\n');
+  js_calc_main <- "
+    var fn = 'forcats::' + getValue('main_func_dropdown') + '(__FCT__)';
+    emitForcats('main_df', 'main_factor', 'main_sfx', 'factor.reordered', fn);
   "
+
+  help_main <- rk.rkh.doc(
+    title = rk.rkh.title(text = "Reorder Factor Levels by Property"),
+    summary = rk.rkh.summary(text = "Reorders factor levels of a standalone vector or multiple columns in a data frame (batch) based on properties such as frequency or order of appearance."),
+    usage = rk.rkh.usage(text = "For a single vector, leave Data Frame empty and pick the vector. For batch mode with Auto-Focus, select a Data Frame first, choose one or more factor columns, pick a reordering method, and optionally enter a suffix for new columns (leave blank to overwrite).")
+  )
+
   js_print_main <- '{
         var save_name = getValue("main_save_obj.objectname");
         var header_cmd = "rk.header(\\"Factor reordered and saved as: " + save_name + "\\", level=3);\\n";
@@ -82,50 +117,42 @@ local({
   # Component 1: Reorder by Another Variable (fct_reorder/fct_reorder2)
   # =========================================================================================
   reorder_selector <- rk.XML.varselector(id.name = "reorder_selector")
-  reorder_factor_slot <- rk.XML.varslot(label = "Factor to reorder (f)", source = "reorder_selector", required = TRUE, id.name = "reorder_factor")
-  attr(reorder_factor_slot, "source_property") <- "variables"
+  reorder_df <- rk.XML.varslot(label = "Data Frame (Optional, for Batch & Auto-Focus)", source = "reorder_selector", classes = "data.frame", required = FALSE, id.name = "reorder_df")
+  reorder_factor_slot <- rk.XML.varslot(label = "Factor variable(s) to reorder (f)", source = "reorder_selector", multi = TRUE, required = TRUE, id.name = "reorder_factor")
   reorder_x_slot <- rk.XML.varslot(label = "Variable to order by (.x)", source = "reorder_selector", required = TRUE, id.name = "reorder_x")
-  attr(reorder_x_slot, "source_property") <- "variables"
   reorder_y_slot <- rk.XML.varslot(label = "Second variable (.y, for fct_reorder2)", source = "reorder_selector", id.name = "reorder_y")
-  attr(reorder_y_slot, "source_property") <- "variables"
   reorder_func_cbox <- rk.XML.cbox(label="Use two variables (fct_reorder2)", value="1", id.name="reorder_func_cbox")
-  reorder_save_object <- rk.XML.saveobj(label = "Save new factor as", chk = TRUE, initial = "factor.reordered.byvar", id.name = "reorder_save_obj")
+  reorder_sfx <- rk.XML.input(label = "New column suffix (Blank = overwrite, batch only)", id.name = "reorder_sfx")
+  reorder_save_object <- rk.XML.saveobj(label = "Save result as", chk = TRUE, initial = "factor.reordered.byvar", id.name = "reorder_save_obj")
 
   reorder_dialog <- rk.XML.dialog(
     label = "Reorder Factor by Other Variables",
     child = rk.XML.row(
-        reorder_selector,
-        rk.XML.col(reorder_factor_slot, reorder_x_slot, reorder_y_slot, reorder_func_cbox, reorder_save_object)
+      reorder_selector,
+      rk.XML.col(reorder_df, reorder_factor_slot, reorder_x_slot, reorder_y_slot, reorder_func_cbox, reorder_sfx, reorder_save_object)
     )
   )
 
-  js_calc_reorder <- '
-    function getColumnName(fullName) {
-        if (!fullName) return "";
-        var lastBracketPos = fullName.lastIndexOf("[[");
-        if (lastBracketPos > -1) {
-            var lastPart = fullName.substring(lastBracketPos);
-            return lastPart.match(/\\[\\[\\"(.*?)\\"\\]\\]/)[1];
-        } else if (fullName.indexOf("$") > -1) {
-            return fullName.substring(fullName.lastIndexOf("$") + 1);
-        } else {
-            return fullName;
-        }
-    }
-    var factor_var = getValue("reorder_factor");
-    var x_var = getValue("reorder_x");
-    var y_var = getValue("reorder_y");
-    var use_reorder2 = getValue("reorder_func_cbox");
-    var save_name = getValue("reorder_save_obj.objectname");
+  logic_reorder <- rk.XML.logic(
+    rk.XML.connect(governor = reorder_df, get = "available", client = reorder_selector, set = "root")
+  )
 
-    var command;
-    if (use_reorder2 == "1" && y_var) {
-        command = "factor.reordered.byvar <- fct_reorder2(" + factor_var + ", " + x_var + ", " + y_var + ")";
-    } else {
-        command = "factor.reordered.byvar <- fct_reorder(" + factor_var + ", " + x_var + ")";
-    }
-    echo(command + "\\n");
+  js_calc_reorder <- '
+    var df = getValue("reorder_df");
+    var x_raw = getValue("reorder_x");
+    var y_raw = getValue("reorder_y");
+    var use_reorder2 = (getValue("reorder_func_cbox") == "1" && y_raw !== "");
+
+    var x_arg = (df !== "") ? ("factor.reordered.byvar[[\\"" + parseVar(x_raw) + "\\"]]") : x_raw;
+    var y_arg = (df !== "") ? ("factor.reordered.byvar[[\\"" + parseVar(y_raw) + "\\"]]") : y_raw;
+
+    var fn = use_reorder2
+      ? ("forcats::fct_reorder2(__FCT__, " + x_arg + ", " + y_arg + ")")
+      : ("forcats::fct_reorder(__FCT__, " + x_arg + ")");
+
+    emitForcats("reorder_df", "reorder_factor", "reorder_sfx", "factor.reordered.byvar", fn);
   '
+
   js_print_reorder <- '{
         var save_name = getValue("reorder_save_obj.objectname");
         echo("rk.header(\\"Factor reordered and saved as: " + save_name + "\\", level=3);\\n");
@@ -134,8 +161,8 @@ local({
 
   reorder_component <- rk.plugin.component(
       "Reorder by Other Variable",
-      xml = list(dialog = reorder_dialog),
-      js = list(require="forcats", calculate = js_calc_reorder, printout = js_print_reorder),
+      xml = list(dialog = reorder_dialog, logic = logic_reorder),
+      js = list(require="forcats", globals = js_helpers, calculate = js_calc_reorder, printout = js_print_reorder),
       # CORRECTED: "Data" -> "data"
       hierarchy = list("data", "Factor Tools (forcats)")
   )
@@ -143,28 +170,34 @@ local({
   # =========================================================================================
   # Component 2: Manually Relevel (fct_relevel)
   # =========================================================================================
+
   relevel_selector <- rk.XML.varselector(id.name = "relevel_selector")
-  relevel_factor_slot <- rk.XML.varslot(label = "Factor vector to relevel", source = "relevel_selector", required = TRUE, id.name = "relevel_factor")
-  attr(relevel_factor_slot, "source_property") <- "variables"
+  relevel_df <- rk.XML.varslot(label = "Data Frame (Optional, for Batch & Auto-Focus)", source = "relevel_selector", classes = "data.frame", required = FALSE, id.name = "relevel_df")
+  relevel_factor_slot <- rk.XML.varslot(label = "Factor variable(s) or vector", source = "relevel_selector", multi = TRUE, required = TRUE, id.name = "relevel_factor")
   relevel_input <- rk.XML.input(label = "Levels to move to front (e.g., c('b', 'c'))", id.name="relevel_levels")
-  relevel_save_object <- rk.XML.saveobj(label = "Save new factor as", chk = TRUE, initial = "factor.releveled", id.name = "relevel_save_obj")
+  relevel_sfx <- rk.XML.input(label = "New column suffix (Blank = overwrite, batch only)", id.name = "relevel_sfx")
+  relevel_save_object <- rk.XML.saveobj(label = "Save result as", chk = TRUE, initial = "factor.releveled", id.name = "relevel_save_obj")
 
   relevel_dialog <- rk.XML.dialog(
-      label = "Manually Relevel Factor",
-      child = rk.XML.row(
-          relevel_selector,
-          rk.XML.col(relevel_factor_slot, relevel_input, relevel_save_object)
-      )
+    label = "Manually Relevel Factor",
+    child = rk.XML.row(
+      relevel_selector,
+      rk.XML.col(relevel_df, relevel_factor_slot, relevel_input, relevel_sfx, relevel_save_object)
+    )
+  )
+
+  logic_relevel <- rk.XML.logic(
+    rk.XML.connect(governor = relevel_df, get = "available", client = relevel_selector, set = "root")
   )
 
   js_calc_relevel <- '
-    var factor_var = getValue("relevel_factor");
     var levels = getValue("relevel_levels");
-    var save_name = getValue("relevel_save_obj.objectname");
     if (levels) {
-      echo("factor.releveled <- fct_relevel(" + factor_var + ", " + levels + ")\\n");
+      var fn = "forcats::fct_relevel(__FCT__, " + levels + ")";
+      emitForcats("relevel_df", "relevel_factor", "relevel_sfx", "factor.releveled", fn);
     }
   '
+
   js_print_relevel <- '{
         var save_name = getValue("relevel_save_obj.objectname");
         echo("rk.header(\\"Factor releveled and saved as: " + save_name + "\\", level=3);\\n");
@@ -173,8 +206,8 @@ local({
 
   relevel_component <- rk.plugin.component(
       "Manually Relevel",
-      xml = list(dialog = relevel_dialog),
-      js = list(require="forcats", calculate = js_calc_relevel, printout = js_print_relevel),
+      xml = list(dialog = relevel_dialog, logic = logic_relevel),
+      js = list(require="forcats", globals = js_helpers, calculate = js_calc_relevel, printout = js_print_relevel),
       # CORRECTED: "Data" -> "data"
       hierarchy = list("data", "Factor Tools (forcats)")
   )
@@ -182,34 +215,36 @@ local({
   # =========================================================================================
   # Component 3: Shift and Shuffle
   # =========================================================================================
+
   shift_selector <- rk.XML.varselector(id.name = "shift_selector")
-  shift_factor_slot <- rk.XML.varslot(label = "Factor vector", source = "shift_selector", required = TRUE, id.name = "shift_factor")
-  attr(shift_factor_slot, "source_property") <- "variables"
+  shift_df <- rk.XML.varslot(label = "Data Frame (Optional, for Batch & Auto-Focus)", source = "shift_selector", classes = "data.frame", required = FALSE, id.name = "shift_df")
+  shift_factor_slot <- rk.XML.varslot(label = "Factor variable(s) or vector", source = "shift_selector", multi = TRUE, required = TRUE, id.name = "shift_factor")
   shift_func_dropdown <- rk.XML.dropdown(label="Function", options=list("Cycle levels (fct_shift)"=list(val="fct_shift", chk=TRUE), "Randomly shuffle levels (fct_shuffle)"=list(val="fct_shuffle")), id.name="shift_func")
   shift_n_spinbox <- rk.XML.spinbox(label="Number of positions to shift (n)", initial=1, id.name="shift_n")
-  shift_save_object <- rk.XML.saveobj(label = "Save new factor as", chk = TRUE, initial = "factor.shifted", id.name = "shift_save_obj")
+  shift_sfx <- rk.XML.input(label = "New column suffix (Blank = overwrite, batch only)", id.name = "shift_sfx")
+  shift_save_object <- rk.XML.saveobj(label = "Save result as", chk = TRUE, initial = "factor.shifted", id.name = "shift_save_obj")
 
   shift_dialog <- rk.XML.dialog(
-      label = "Shift or Shuffle Factor Levels",
-      child = rk.XML.row(
-          shift_selector,
-          rk.XML.col(shift_factor_slot, shift_func_dropdown, shift_n_spinbox, shift_save_object)
-      )
+    label = "Shift or Shuffle Factor Levels",
+    child = rk.XML.row(
+      shift_selector,
+      rk.XML.col(shift_df, shift_factor_slot, shift_func_dropdown, shift_n_spinbox, shift_sfx, shift_save_object)
+    )
+  )
+
+  logic_shift <- rk.XML.logic(
+    rk.XML.connect(governor = shift_df, get = "available", client = shift_selector, set = "root")
   )
 
   js_calc_shift <- '
-    var factor_var = getValue("shift_factor");
     var func = getValue("shift_func");
     var n = getValue("shift_n");
-    var save_name = getValue("shift_save_obj.objectname");
-    var command;
-    if (func == "fct_shift") {
-        command = "factor.shifted <- fct_shift(" + factor_var + ", n=" + n + ")";
-    } else {
-        command = "factor.shifted <- fct_shuffle(" + factor_var + ")";
-    }
-    echo(command + "\\n");
+    var fn = (func == "fct_shift")
+      ? ("forcats::fct_shift(__FCT__, n = " + n + ")")
+      : "forcats::fct_shuffle(__FCT__)";
+    emitForcats("shift_df", "shift_factor", "shift_sfx", "factor.shifted", fn);
   '
+
   js_print_shift <- '{
           var save_name = getValue("shift_save_obj.objectname");
         echo("rk.header(\\"Factor modified and saved as: " + save_name + "\\", level=3);\\n");
@@ -218,8 +253,8 @@ local({
 
   shift_component <- rk.plugin.component(
       "Shift or Shuffle Levels",
-      xml = list(dialog = shift_dialog),
-      js = list(require="forcats", calculate = js_calc_shift, printout = js_print_shift),
+      xml = list(dialog = shift_dialog, logic = logic_shift),
+      js = list(require="forcats", globals = js_helpers, calculate = js_calc_shift, printout = js_print_shift),
       # CORRECTED: "Data" -> "data"
       hierarchy = list("data", "Factor Tools (forcats)")
   )
@@ -227,23 +262,29 @@ local({
   # =========================================================================================
   # Component 4: Drop Unused Levels (fct_drop)
   # =========================================================================================
+
   drop_selector <- rk.XML.varselector(id.name = "drop_selector")
-  drop_factor_slot <- rk.XML.varslot(label = "Factor vector to modify", source = "drop_selector", required = TRUE, id.name = "drop_factor")
-  attr(drop_factor_slot, "source_property") <- "variables"
-  drop_save_object <- rk.XML.saveobj(label = "Save new factor as", chk = TRUE, initial = "factor.dropped", id.name = "drop_save_obj")
+  drop_df <- rk.XML.varslot(label = "Data Frame (Optional, for Batch & Auto-Focus)", source = "drop_selector", classes = "data.frame", required = FALSE, id.name = "drop_df")
+  drop_factor_slot <- rk.XML.varslot(label = "Factor variable(s) or vector", source = "drop_selector", multi = TRUE, required = TRUE, id.name = "drop_factor")
+  drop_sfx <- rk.XML.input(label = "New column suffix (Blank = overwrite, batch only)", id.name = "drop_sfx")
+  drop_save_object <- rk.XML.saveobj(label = "Save result as", chk = TRUE, initial = "factor.dropped", id.name = "drop_save_obj")
 
   drop_dialog <- rk.XML.dialog(
-      label = "Drop Unused Factor Levels",
-      child = rk.XML.row(
-          drop_selector,
-          rk.XML.col(drop_factor_slot, drop_save_object)
-      )
+    label = "Drop Unused Factor Levels",
+    child = rk.XML.row(
+      drop_selector,
+      rk.XML.col(drop_df, drop_factor_slot, drop_sfx, drop_save_object)
+    )
+  )
+
+  logic_drop <- rk.XML.logic(
+    rk.XML.connect(governor = drop_df, get = "available", client = drop_selector, set = "root")
   )
 
   js_calc_drop <- '
-    var factor_var = getValue("drop_factor");
-    echo("factor.dropped <- fct_drop(" + factor_var + ")\\n");
+    emitForcats("drop_df", "drop_factor", "drop_sfx", "factor.dropped", "forcats::fct_drop(__FCT__)");
   '
+
   js_print_drop <- '{
     var save_name = getValue("drop_save_obj.objectname");
       echo("rk.header(\\"Factor modified and saved as: " + save_name + "\\", level=3);\\n");
@@ -252,8 +293,8 @@ local({
 
   drop_component <- rk.plugin.component(
       "Drop Unused Levels",
-      xml = list(dialog = drop_dialog),
-      js = list(require="forcats", calculate = js_calc_drop, printout = js_print_drop),
+      xml = list(dialog = drop_dialog, logic = logic_drop),
+      js = list(require="forcats", globals = js_helpers, calculate = js_calc_drop, printout = js_print_drop),
       # CORRECTED: "Data" -> "data"
       hierarchy = list("data", "Factor Tools (forcats)")
   )
@@ -264,9 +305,10 @@ local({
   rk.plugin.skeleton(
     about = package_about,
     path = ".",
-    xml = list(dialog = main_dialog_content),
+    xml = list(dialog = main_dialog_content, logic = logic_main),
     js = list(
       require = "forcats",
+      globals = js_helpers,
       calculate = js_calc_main,
       printout = js_print_main
     ),

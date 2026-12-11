@@ -11,25 +11,22 @@
 		</dependencies>
 	-->
 	<logic>
-		<!--
-			<convert id="!edit!" sources="!edit!" mode="equals" standard="!edit!" />
-		-->
-		<!--
-			<connect governor="!edit!.state" client="!edit!.enabled" />
-		-->
+		<connect governor="main_df.available" client="main_selector.root" />
 	</logic>
 	<dialog label="Reorder Factor Levels by Property">
-		<row id="row_vFRMBBBRSF">
+		<row id="row_vDFOBAFFRM">
 			<varselector id="main_selector" />
-			<column id="clm_vrFRMBBBRS">
-				<varslot id="main_factor" label="Factor vector to reorder" source="main_selector" required="true" />
+			<column id="clm_vDFOBAFFRM">
+				<varslot id="main_df" label="Data Frame (Optional, for Batch &amp; Auto-Focus)" source="main_selector" classes="data.frame" />
+				<varslot id="main_factor" label="Factor variable(s) or vector" source="main_selector" required="true" multi="true" />
 				<dropdown id="main_func_dropdown" label="Reordering Method">
 					<option label="By frequency" value="fct_infreq" checked="true" />
 					<option label="By order of appearance" value="fct_inorder" />
 					<option label="By numeric value of levels" value="fct_inseq" />
 					<option label="Reverse order" value="fct_rev" />
 				</dropdown>
-				<saveobject label="Save new factor as" checkable="true" checked="true" initial="factor.reordered" id="main_save_obj" />
+				<input label="New column suffix (Blank = overwrite, batch only)" id="main_sfx" />
+				<saveobject label="Save result as" checkable="true" checked="true" initial="factor.reordered" id="main_save_obj" />
 			</column>
 		</row>
 	</dialog>

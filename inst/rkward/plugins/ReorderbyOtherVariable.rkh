@@ -14,6 +14,8 @@
 		</section>
 	-->
 	<settings>
+		<setting id="reorder_df">
+		</setting>
 		<setting id="reorder_factor">
 		</setting>
 		<setting id="reorder_x">
@@ -21,6 +23,8 @@
 		<setting id="reorder_y">
 		</setting>
 		<setting id="reorder_func_cbox">
+		</setting>
+		<setting id="reorder_sfx">
 		</setting>
 		<setting id="reorder_save_obj">
 		</setting>

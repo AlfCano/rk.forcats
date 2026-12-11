@@ -14,9 +14,13 @@
 		</section>
 	-->
 	<settings>
+		<setting id="relevel_df">
+		</setting>
 		<setting id="relevel_factor">
 		</setting>
 		<setting id="relevel_levels">
+		</setting>
+		<setting id="relevel_sfx">
 		</setting>
 		<setting id="relevel_save_obj">
 		</setting>

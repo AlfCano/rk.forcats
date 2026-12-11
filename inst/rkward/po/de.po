@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: rk.forcats 0.1.7\n"
+"Project-Id-Version: rk.forcats 0.2.0\n"
 "Report-Msgid-Bugs-To: alfonso.cano@correo.buap.mx\n"
 "POT-Creation-Date: 2026-03-25 09:54-0600\n"
 "PO-Revision-Date: 2026-03-25 09:54-0600\n"
@@ -109,3 +109,24 @@ msgstr "Ungenutzte Stufen verwerfen"
 
 msgid "Reorder by Property"
 msgstr "Nach Eigenschaft neu ordnen"
+
+msgid "Data Frame (Optional, for Batch & Auto-Focus)"
+msgstr "Datenrahmen (Optional, für Stapelverarbeitung & Auto-Fokus)"
+
+msgid "Factor variable(s) or vector"
+msgstr "Faktorvariable(n) oder Vektor"
+
+msgid "Factor variable(s) to reorder (f)"
+msgstr "Neu zu ordnende Faktorvariable(n) (f)"
+
+msgid "New column suffix (Blank = overwrite, batch only)"
+msgstr "Suffix für neue Spalten (Leer = überschreiben, nur Stapel)"
+
+msgid "Save result as"
+msgstr "Ergebnis speichern als"
+
+msgid "Reorders factor levels of a standalone vector or multiple columns in a data frame (batch) based on properties such as frequency or order of appearance."
+msgstr "Ordnet Faktorstufen eines einzelnen Vektors oder mehrerer Spalten in einem Datenrahmen (Stapelverarbeitung) nach Eigenschaften wie Häufigkeit oder Reihenfolge des Auftretens neu."
+
+msgid "For a single vector, leave Data Frame empty and pick the vector. For batch mode with Auto-Focus, select a Data Frame first, choose one or more factor columns, pick a reordering method, and optionally enter a suffix for new columns (leave blank to overwrite)."
+msgstr "Für einen einzelnen Vektor lassen Sie Datenrahmen leer und wählen den Vektor aus. Für den Stapelmodus mit Auto-Fokus wählen Sie zuerst einen Datenrahmen, dann eine oder mehrere Faktorspalten, eine Methode und optional ein Suffix für neue Spalten (leer lassen zum Überschreiben)."

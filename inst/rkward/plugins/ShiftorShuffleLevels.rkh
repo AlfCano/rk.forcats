@@ -14,11 +14,15 @@
 		</section>
 	-->
 	<settings>
+		<setting id="shift_df">
+		</setting>
 		<setting id="shift_factor">
 		</setting>
 		<setting id="shift_func">
 		</setting>
 		<setting id="shift_n">
+		</setting>
+		<setting id="shift_sfx">
 		</setting>
 		<setting id="shift_save_obj">
 		</setting>

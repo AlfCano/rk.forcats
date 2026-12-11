@@ -1,6 +1,6 @@
 # rk.forcats: forcats Tools for RKWard
 
-![Version](https://img.shields.io/badge/Version-0.1.8-blue.svg)
+![Version](https://img.shields.io/badge/Version-0.2.0-blue.svg)
 [![License: GPL v3](https://img.shields.io/badge/License-GPL%20v3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 ![RKWard](https://img.shields.io/badge/Platform-RKWard-green)
 [![R Linter](https://github.com/AlfCano/rk.forcats/actions/workflows/lintr.yml/badge.svg)](https://github.com/AlfCano/rk.forcats/actions/workflows/lintr.yml)
@@ -10,6 +10,13 @@
 This package provides a suite of RKWard plugins that create a graphical user interface for common and powerful functions from the popular `forcats` R package. It is designed to make factor manipulation—a common but often tedious task in R—more accessible and intuitive for RKWard users.
 
 The plugins are designed to seamlessly handle factors that are standalone vectors, columns in a data frame, or even columns inside complex list objects (like those from the `survey` package).
+
+## 🚀 What's New in Version 0.2.0
+
+*   **Batch Data Frame Processing:** All five plugins now accept multiple factor columns (`multi = TRUE`) from a `data.frame` simultaneously, exporting a complete `data.frame` with either new suffixed columns or in-place overwrites (when the suffix field is left blank).
+*   **Auto-Focus Variable Selector:** Selecting an optional `Data Frame` automatically filters the left variable browser to show only its columns.
+*   **Single-Vector Mode Preserved:** Leaving the `Data Frame` slot empty maintains direct standalone vector mode.
+*   **Menu Hierarchy Fix:** Standardized plugin registration under RKWard's lowercase `"data"` hierarchy.
 
 ## Features / Included Plugins
 
@@ -52,9 +59,9 @@ The interface is fully localized to match your RKWard language settings:
     ```R
     install.packages("forcats")
     ```
-3.  The R package **`devtools`** is required for installation from the source code.
+3.  The R package **`remotes`** is required for installation from the source code.
     ```R
-    install.packages("devtools")
+    install.packages("remotes")
     ```
 
 ## Installation
@@ -67,7 +74,7 @@ To install the `rk.forcats` plugin package, you need the source code (e.g., by d
 ```R
 local({
 ## Preparar
-require(devtools)
+require(remotes)
 ## Computar
   install_github(
     repo="AlfCano/rk.forcats"
@@ -81,9 +88,12 @@ rk.header ("Resultados de Instalar desde git")
 
 ## Usage
 
-Once installed, all plugins can be found under the **Data > Factor Tools (forcats)** menu in RKWard.
+Once installed, all plugins can be found under the **Data > Factor Tools (forcats)** menu in RKWard. Each dialog supports two modes:
 
-### Example: Reordering by Frequency
+*   **Batch Mode (Data Frame + Auto-Focus):** Select a `data.frame` in the **Data Frame** slot to auto-focus the selector, pick one or more factor columns, and optionally define a column suffix (or leave it blank to overwrite columns inside the saved `data.frame`).
+*   **Single-Vector Mode:** Leave **Data Frame** empty and select a standalone factor vector directly.
+
+### Example: Batch Reordering by Frequency
 
 1.  Load the `forcats` library and its example dataset into your R workspace:
     ```R
@@ -91,14 +101,13 @@ Once installed, all plugins can be found under the **Data > Factor Tools (forcat
     data(gss_cat)
     ```
 2.  Navigate to **Data > Factor Tools (forcats) > Reorder by Property**.
-3.  The RKWard dialog will open. In the object browser on the left, you will see the `gss_cat` data frame.
-4.  Drag the `gss_cat` object to the "Factor vector to reorder" slot on the right. The plugin will automatically detect that `gss_cat` is a data frame and show you its columns.
-5.  Select the `race` column.
-6.  In the "Reordering Method" dropdown, ensure **"By frequency"** is selected.
-7.  In the "Save new factor as" field, you can change the name of the output object if you wish (e.g., `race.reordered`).
-8.  Click **Submit**.
+3.  In **Data Frame (Optional, for Batch & Auto-Focus)**, select `gss_cat`. The variable selector on the left will automatically filter to `gss_cat`'s columns.
+4.  In **Factor variable(s) or vector**, select both `race` and `marital`.
+5.  In **Reordering Method**, ensure **"By frequency"** is selected.
+6.  In **New column suffix**, enter `_freq` (or leave blank to overwrite `race` and `marital` in the output data frame).
+7.  In **Save result as**, keep `factor.reordered` (or customize the name) and click **Submit**.
 
-A new object (`race.reordered` by default) will be created in your workspace. If you inspect its levels with `levels(race.reordered)`, you will see that "White", "Black", and "Other" are now ordered by their frequency in the data, not alphabetically.
+A new data frame (`factor.reordered`) will be created containing `race_freq` and `marital_freq`. Running `levels(factor.reordered$race_freq)` will show `"White"`, `"Black"`, and `"Other"` ordered by frequency rather than alphabetically.
 
 ## Author
 

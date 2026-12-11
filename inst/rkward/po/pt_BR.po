@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: rk.forcats 0.1.7\n"
+"Project-Id-Version: rk.forcats 0.2.0\n"
 "Report-Msgid-Bugs-To: alfonso.cano@correo.buap.mx\n"
 "POT-Creation-Date: 2026-03-25 09:54-0600\n"
 "PO-Revision-Date: 2026-03-25 09:54-0600\n"
@@ -109,3 +109,24 @@ msgstr "Descartar Níveis Não Usados"
 
 msgid "Reorder by Property"
 msgstr "Reordenar por Propriedade"
+
+msgid "Data Frame (Optional, for Batch & Auto-Focus)"
+msgstr "Quadro de dados (Opcional, para Lote e Auto-Foco)"
+
+msgid "Factor variable(s) or vector"
+msgstr "Variável(is) fator ou vetor"
+
+msgid "Factor variable(s) to reorder (f)"
+msgstr "Variável(is) fator para reordenar (f)"
+
+msgid "New column suffix (Blank = overwrite, batch only)"
+msgstr "Sufixo para novas colunas (Vazio = sobrescrever, apenas lote)"
+
+msgid "Save result as"
+msgstr "Salvar resultado como"
+
+msgid "Reorders factor levels of a standalone vector or multiple columns in a data frame (batch) based on properties such as frequency or order of appearance."
+msgstr "Reordena os níveis de fator de um vetor isolado ou de várias colunas em um quadro de dados (em lote) com base em propriedades como frequência ou ordem de aparição."
+
+msgid "For a single vector, leave Data Frame empty and pick the vector. For batch mode with Auto-Focus, select a Data Frame first, choose one or more factor columns, pick a reordering method, and optionally enter a suffix for new columns (leave blank to overwrite)."
+msgstr "Para um vetor único, deixe Quadro de dados vazio e escolha o vetor. Para o modo em lote com Auto-Foco, selecione primeiro um Quadro de dados, escolha uma ou mais colunas fator, um método de reordenação e opcionalmente um sufixo para as novas colunas (deixe em branco para sobrescrever)."
