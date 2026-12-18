@@ -15,7 +15,7 @@ local({
     ),
     about = list(
       desc = "An RKWard plugin package for factor manipulation using the 'forcats' library.",
-      version = "0.2.0",
+      version = "0.2.1",
       url = "https://github.com/AlfCano/rk.forcats",
       license = "GPL (>= 3)"
     )
@@ -42,15 +42,24 @@ local({
         return raw_col;
     }
 
-    function emitForcats(df_id, vars_id, sfx_id, out_name, fn_expr) {
+    function emitForcats(df_id, vars_id, sfx_id, out_name, fn_expr, is_preview) {
         var df = getValue(df_id);
         var raw_vars = getValue(vars_id);
         if (!raw_vars) return;
         var sfx = cleanStr(getValue(sfx_id));
 
+        if (is_preview) {
+            echo('require(forcats)\\n');
+        }
+
         if (!df || df === '') {
             var single_vec = raw_vars.split('\\n').filter(Boolean)[0];
-            echo(out_name + ' <- ' + fn_expr.replace('__FCT__', single_vec) + '\\n');
+            if (is_preview) {
+                echo('preview_vec <- ' + fn_expr.replace('__FCT__', single_vec) + '\\n');
+                echo('preview_data <- head(data.frame(result = preview_vec), 50)\\n');
+            } else {
+                echo(out_name + ' <- ' + fn_expr.replace('__FCT__', single_vec) + '\\n');
+            }
         } else {
             var cols = raw_vars.split('\\n').map(parseVar).filter(Boolean);
             if (cols.length === 0) return;
@@ -61,6 +70,10 @@ local({
             echo('  out_col <- if (\"' + sfx + '\" != \"\") paste0(col_nm, \"' + sfx + '\") else col_nm\\n');
             echo('  ' + out_name + '[[out_col]] <- ' + fn_expr.replace('__FCT__', out_name + '[[col_nm]]') + '\\n');
             echo('}\\n');
+            if (is_preview) {
+                echo('preview_cols <- if (\"' + sfx + '\" != \"\") c(' + cols_r + ', paste0(' + cols_r + ', \"' + sfx + '\")) else ' + cols_r + '\\n');
+                echo(out_name + ' <- head(' + out_name + '[, unique(preview_cols), drop = FALSE], 50)\\n');
+            }
         }
     }
   "
@@ -87,7 +100,7 @@ local({
     label = "Reorder Factor Levels by Property",
     child = rk.XML.row(
       main_selector,
-      rk.XML.col(main_df, main_factor_slot, main_dropdown, main_sfx, main_save_object)
+      rk.XML.col(main_df, main_factor_slot, main_dropdown, main_sfx, rk.XML.preview(mode = "data", id.name = "main_preview"), main_save_object)
     )
   )
 
@@ -97,7 +110,11 @@ local({
 
   js_calc_main <- "
     var fn = 'forcats::' + getValue('main_func_dropdown') + '(__FCT__)';
-    emitForcats('main_df', 'main_factor', 'main_sfx', 'factor.reordered', fn);
+    emitForcats('main_df', 'main_factor', 'main_sfx', 'factor.reordered', fn, false);
+  "
+  js_prev_main <- "
+    var fn = 'forcats::' + getValue('main_func_dropdown') + '(__FCT__)';
+    emitForcats('main_df', 'main_factor', 'main_sfx', 'preview_data', fn, true);
   "
 
   help_main <- rk.rkh.doc(
@@ -129,7 +146,7 @@ local({
     label = "Reorder Factor by Other Variables",
     child = rk.XML.row(
       reorder_selector,
-      rk.XML.col(reorder_df, reorder_factor_slot, reorder_x_slot, reorder_y_slot, reorder_func_cbox, reorder_sfx, reorder_save_object)
+      rk.XML.col(reorder_df, reorder_factor_slot, reorder_x_slot, reorder_y_slot, reorder_func_cbox, reorder_sfx, rk.XML.preview(mode = "data", id.name = "reorder_preview"), reorder_save_object)
     )
   )
 
@@ -137,21 +154,25 @@ local({
     rk.XML.connect(governor = reorder_df, get = "available", client = reorder_selector, set = "root")
   )
 
-  js_calc_reorder <- '
-    var df = getValue("reorder_df");
-    var x_raw = getValue("reorder_x");
-    var y_raw = getValue("reorder_y");
-    var use_reorder2 = (getValue("reorder_func_cbox") == "1" && y_raw !== "");
+  make_js_reorder <- function(is_preview = FALSE) {
+    out_obj <- if (is_preview) "preview_data" else "factor.reordered.byvar"
+    prev_flag <- if (is_preview) "true" else "false"
+    paste0('
+      var df = getValue("reorder_df");
+      var x_raw = getValue("reorder_x");
+      var y_raw = getValue("reorder_y");
+      var use_reorder2 = (getValue("reorder_func_cbox") == "1" && y_raw !== "");
 
-    var x_arg = (df !== "") ? ("factor.reordered.byvar[[\\"" + parseVar(x_raw) + "\\"]]") : x_raw;
-    var y_arg = (df !== "") ? ("factor.reordered.byvar[[\\"" + parseVar(y_raw) + "\\"]]") : y_raw;
+      var x_arg = (df !== "") ? ("', out_obj, '[[\\"" + parseVar(x_raw) + "\\"]]") : x_raw;
+      var y_arg = (df !== "") ? ("', out_obj, '[[\\"" + parseVar(y_raw) + "\\"]]") : y_raw;
 
-    var fn = use_reorder2
-      ? ("forcats::fct_reorder2(__FCT__, " + x_arg + ", " + y_arg + ")")
-      : ("forcats::fct_reorder(__FCT__, " + x_arg + ")");
+      var fn = use_reorder2
+        ? ("forcats::fct_reorder2(__FCT__, " + x_arg + ", " + y_arg + ")")
+        : ("forcats::fct_reorder(__FCT__, " + x_arg + ")");
 
-    emitForcats("reorder_df", "reorder_factor", "reorder_sfx", "factor.reordered.byvar", fn);
-  '
+      emitForcats("reorder_df", "reorder_factor", "reorder_sfx", "', out_obj, '", fn, ', prev_flag, ');
+    ')
+  }
 
   js_print_reorder <- '{
         var save_name = getValue("reorder_save_obj.objectname");
@@ -162,7 +183,7 @@ local({
   reorder_component <- rk.plugin.component(
       "Reorder by Other Variable",
       xml = list(dialog = reorder_dialog, logic = logic_reorder),
-      js = list(require="forcats", globals = js_helpers, calculate = js_calc_reorder, printout = js_print_reorder),
+      js = list(require="forcats", globals = js_helpers, calculate = make_js_reorder(FALSE), preview = make_js_reorder(TRUE), printout = js_print_reorder),
       # CORRECTED: "Data" -> "data"
       hierarchy = list("data", "Factor Tools (forcats)")
   )
@@ -182,7 +203,7 @@ local({
     label = "Manually Relevel Factor",
     child = rk.XML.row(
       relevel_selector,
-      rk.XML.col(relevel_df, relevel_factor_slot, relevel_input, relevel_sfx, relevel_save_object)
+      rk.XML.col(relevel_df, relevel_factor_slot, relevel_input, relevel_sfx, rk.XML.preview(mode = "data", id.name = "relevel_preview"), relevel_save_object)
     )
   )
 
@@ -194,7 +215,15 @@ local({
     var levels = getValue("relevel_levels");
     if (levels) {
       var fn = "forcats::fct_relevel(__FCT__, " + levels + ")";
-      emitForcats("relevel_df", "relevel_factor", "relevel_sfx", "factor.releveled", fn);
+      emitForcats("relevel_df", "relevel_factor", "relevel_sfx", "factor.releveled", fn, false);
+    }
+  '
+
+  js_prev_relevel <- '
+    var levels = getValue("relevel_levels");
+    if (levels) {
+      var fn = "forcats::fct_relevel(__FCT__, " + levels + ")";
+      emitForcats("relevel_df", "relevel_factor", "relevel_sfx", "preview_data", fn, true);
     }
   '
 
@@ -207,7 +236,7 @@ local({
   relevel_component <- rk.plugin.component(
       "Manually Relevel",
       xml = list(dialog = relevel_dialog, logic = logic_relevel),
-      js = list(require="forcats", globals = js_helpers, calculate = js_calc_relevel, printout = js_print_relevel),
+      js = list(require="forcats", globals = js_helpers, calculate = js_calc_relevel, preview = js_prev_relevel, printout = js_print_relevel),
       # CORRECTED: "Data" -> "data"
       hierarchy = list("data", "Factor Tools (forcats)")
   )
@@ -228,7 +257,7 @@ local({
     label = "Shift or Shuffle Factor Levels",
     child = rk.XML.row(
       shift_selector,
-      rk.XML.col(shift_df, shift_factor_slot, shift_func_dropdown, shift_n_spinbox, shift_sfx, shift_save_object)
+      rk.XML.col(shift_df, shift_factor_slot, shift_func_dropdown, shift_n_spinbox, shift_sfx, rk.XML.preview(mode = "data", id.name = "shift_preview"), shift_save_object)
     )
   )
 
@@ -239,10 +268,14 @@ local({
   js_calc_shift <- '
     var func = getValue("shift_func");
     var n = getValue("shift_n");
-    var fn = (func == "fct_shift")
-      ? ("forcats::fct_shift(__FCT__, n = " + n + ")")
-      : "forcats::fct_shuffle(__FCT__)";
-    emitForcats("shift_df", "shift_factor", "shift_sfx", "factor.shifted", fn);
+    var fn = (func == "fct_shift") ? ("forcats::fct_shift(__FCT__, n = " + n + ")") : "forcats::fct_shuffle(__FCT__)";
+    emitForcats("shift_df", "shift_factor", "shift_sfx", "factor.shifted", fn, false);
+  '
+  js_prev_shift <- '
+    var func = getValue("shift_func");
+    var n = getValue("shift_n");
+    var fn = (func == "fct_shift") ? ("forcats::fct_shift(__FCT__, n = " + n + ")") : "forcats::fct_shuffle(__FCT__)";
+    emitForcats("shift_df", "shift_factor", "shift_sfx", "preview_data", fn, true);
   '
 
   js_print_shift <- '{
@@ -254,7 +287,7 @@ local({
   shift_component <- rk.plugin.component(
       "Shift or Shuffle Levels",
       xml = list(dialog = shift_dialog, logic = logic_shift),
-      js = list(require="forcats", globals = js_helpers, calculate = js_calc_shift, printout = js_print_shift),
+      js = list(require="forcats", globals = js_helpers, calculate = js_calc_shift, preview = js_prev_shift, printout = js_print_shift),
       # CORRECTED: "Data" -> "data"
       hierarchy = list("data", "Factor Tools (forcats)")
   )
@@ -273,7 +306,7 @@ local({
     label = "Drop Unused Factor Levels",
     child = rk.XML.row(
       drop_selector,
-      rk.XML.col(drop_df, drop_factor_slot, drop_sfx, drop_save_object)
+      rk.XML.col(drop_df, drop_factor_slot, drop_sfx, rk.XML.preview(mode = "data", id.name = "drop_preview"), drop_save_object)
     )
   )
 
@@ -282,7 +315,10 @@ local({
   )
 
   js_calc_drop <- '
-    emitForcats("drop_df", "drop_factor", "drop_sfx", "factor.dropped", "forcats::fct_drop(__FCT__)");
+    emitForcats("drop_df", "drop_factor", "drop_sfx", "factor.dropped", "forcats::fct_drop(__FCT__)", false);
+  '
+  js_prev_drop <- '
+    emitForcats("drop_df", "drop_factor", "drop_sfx", "preview_data", "forcats::fct_drop(__FCT__)", true);
   '
 
   js_print_drop <- '{
@@ -294,8 +330,7 @@ local({
   drop_component <- rk.plugin.component(
       "Drop Unused Levels",
       xml = list(dialog = drop_dialog, logic = logic_drop),
-      js = list(require="forcats", globals = js_helpers, calculate = js_calc_drop, printout = js_print_drop),
-      # CORRECTED: "Data" -> "data"
+      js = list(require="forcats", globals = js_helpers, calculate = js_calc_drop, preview = js_prev_drop, printout = js_print_drop),      # CORRECTED: "Data" -> "data"
       hierarchy = list("data", "Factor Tools (forcats)")
   )
 
@@ -310,6 +345,7 @@ local({
       require = "forcats",
       globals = js_helpers,
       calculate = js_calc_main,
+      preview = js_prev_main,
       printout = js_print_main
     ),
     rkh = list(help = help_main),

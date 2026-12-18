@@ -25,6 +25,7 @@
 				</dropdown>
 				<spinbox label="Number of positions to shift (n)" id="shift_n" initial="1" />
 				<input label="New column suffix (Blank = overwrite, batch only)" id="shift_sfx" />
+				<preview label="Preview" id="shift_preview" mode="data" />
 				<saveobject label="Save result as" checkable="true" checked="true" initial="factor.shifted" id="shift_save_obj" />
 			</column>
 		</row>

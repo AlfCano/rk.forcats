@@ -20,6 +20,7 @@
 				<varslot id="drop_df" label="Data Frame (Optional, for Batch &amp; Auto-Focus)" source="drop_selector" classes="data.frame" />
 				<varslot id="drop_factor" label="Factor variable(s) or vector" source="drop_selector" required="true" multi="true" />
 				<input label="New column suffix (Blank = overwrite, batch only)" id="drop_sfx" />
+				<preview label="Preview" id="drop_preview" mode="data" />
 				<saveobject label="Save result as" checkable="true" checked="true" initial="factor.dropped" id="drop_save_obj" />
 			</column>
 		</row>

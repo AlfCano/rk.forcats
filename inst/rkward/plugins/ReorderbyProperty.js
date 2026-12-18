@@ -22,15 +22,24 @@
         return raw_col;
     }
 
-    function emitForcats(df_id, vars_id, sfx_id, out_name, fn_expr) {
+    function emitForcats(df_id, vars_id, sfx_id, out_name, fn_expr, is_preview) {
         var df = getValue(df_id);
         var raw_vars = getValue(vars_id);
         if (!raw_vars) return;
         var sfx = cleanStr(getValue(sfx_id));
 
+        if (is_preview) {
+            echo('require(forcats)\n');
+        }
+
         if (!df || df === '') {
             var single_vec = raw_vars.split('\n').filter(Boolean)[0];
-            echo(out_name + ' <- ' + fn_expr.replace('__FCT__', single_vec) + '\n');
+            if (is_preview) {
+                echo('preview_vec <- ' + fn_expr.replace('__FCT__', single_vec) + '\n');
+                echo('preview_data <- head(data.frame(result = preview_vec), 50)\n');
+            } else {
+                echo(out_name + ' <- ' + fn_expr.replace('__FCT__', single_vec) + '\n');
+            }
         } else {
             var cols = raw_vars.split('\n').map(parseVar).filter(Boolean);
             if (cols.length === 0) return;
@@ -41,15 +50,28 @@
             echo('  out_col <- if ("' + sfx + '" != "") paste0(col_nm, "' + sfx + '") else col_nm\n');
             echo('  ' + out_name + '[[out_col]] <- ' + fn_expr.replace('__FCT__', out_name + '[[col_nm]]') + '\n');
             echo('}\n');
+            if (is_preview) {
+                echo('preview_cols <- if ("' + sfx + '" != "") c(' + cols_r + ', paste0(' + cols_r + ', "' + sfx + '")) else ' + cols_r + '\n');
+                echo(out_name + ' <- head(' + out_name + '[, unique(preview_cols), drop = FALSE], 50)\n');
+            }
         }
     }
   
 
-
+function preview(){
+	
+    var fn = 'forcats::' + getValue('main_func_dropdown') + '(__FCT__)';
+    emitForcats('main_df', 'main_factor', 'main_sfx', 'preview_data', fn, true);
+  
+}
 
 function preprocess(is_preview){
 	// add requirements etc. here
-	echo("require(forcats)\n");
+	if(is_preview) {
+		echo("if(!base::require(forcats)){stop(" + i18n("Preview not available, because package forcats is not installed or cannot be loaded.") + ")}\n");
+	} else {
+		echo("require(forcats)\n");
+	}
 }
 
 function calculate(is_preview){
@@ -59,27 +81,33 @@ function calculate(is_preview){
 	// the R code to be evaluated
 
     var fn = 'forcats::' + getValue('main_func_dropdown') + '(__FCT__)';
-    emitForcats('main_df', 'main_factor', 'main_sfx', 'factor.reordered', fn);
+    emitForcats('main_df', 'main_factor', 'main_sfx', 'factor.reordered', fn, false);
   
 }
 
 function printout(is_preview){
+	// read in variables from dialog
+
+
 	// printout the results
-	new Header(i18n("Reorder by Property results")).print();
-{
+	if(!is_preview) {
+		new Header(i18n("Reorder by Property results")).print();	
+	}{
         var save_name = getValue("main_save_obj.objectname");
         var header_cmd = "rk.header(\"Factor reordered and saved as: " + save_name + "\", level=3);\n";
         echo(header_cmd);
     }
   
-	//// save result object
-	// read in saveobject variables
-	var mainSaveObj = getValue("main_save_obj");
-	var mainSaveObjActive = getValue("main_save_obj.active");
-	var mainSaveObjParent = getValue("main_save_obj.parent");
-	// assign object to chosen environment
-	if(mainSaveObjActive) {
-		echo(".GlobalEnv$" + mainSaveObj + " <- factor.reordered\n");
+	if(!is_preview) {
+		//// save result object
+		// read in saveobject variables
+		var mainSaveObj = getValue("main_save_obj");
+		var mainSaveObjActive = getValue("main_save_obj.active");
+		var mainSaveObjParent = getValue("main_save_obj.parent");
+		// assign object to chosen environment
+		if(mainSaveObjActive) {
+			echo(".GlobalEnv$" + mainSaveObj + " <- factor.reordered\n");
+		}	
 	}
 
 }

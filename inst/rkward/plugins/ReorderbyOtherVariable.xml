@@ -23,6 +23,7 @@
 				<varslot id="reorder_y" label="Second variable (.y, for fct_reorder2)" source="reorder_selector" />
 				<checkbox id="reorder_func_cbox" label="Use two variables (fct_reorder2)" value="1" />
 				<input label="New column suffix (Blank = overwrite, batch only)" id="reorder_sfx" />
+				<preview label="Preview" id="reorder_preview" mode="data" />
 				<saveobject label="Save result as" checkable="true" checked="true" initial="factor.reordered.byvar" id="reorder_save_obj" />
 			</column>
 		</row>

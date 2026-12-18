@@ -22,15 +22,24 @@
         return raw_col;
     }
 
-    function emitForcats(df_id, vars_id, sfx_id, out_name, fn_expr) {
+    function emitForcats(df_id, vars_id, sfx_id, out_name, fn_expr, is_preview) {
         var df = getValue(df_id);
         var raw_vars = getValue(vars_id);
         if (!raw_vars) return;
         var sfx = cleanStr(getValue(sfx_id));
 
+        if (is_preview) {
+            echo('require(forcats)\n');
+        }
+
         if (!df || df === '') {
             var single_vec = raw_vars.split('\n').filter(Boolean)[0];
-            echo(out_name + ' <- ' + fn_expr.replace('__FCT__', single_vec) + '\n');
+            if (is_preview) {
+                echo('preview_vec <- ' + fn_expr.replace('__FCT__', single_vec) + '\n');
+                echo('preview_data <- head(data.frame(result = preview_vec), 50)\n');
+            } else {
+                echo(out_name + ' <- ' + fn_expr.replace('__FCT__', single_vec) + '\n');
+            }
         } else {
             var cols = raw_vars.split('\n').map(parseVar).filter(Boolean);
             if (cols.length === 0) return;
@@ -41,15 +50,31 @@
             echo('  out_col <- if ("' + sfx + '" != "") paste0(col_nm, "' + sfx + '") else col_nm\n');
             echo('  ' + out_name + '[[out_col]] <- ' + fn_expr.replace('__FCT__', out_name + '[[col_nm]]') + '\n');
             echo('}\n');
+            if (is_preview) {
+                echo('preview_cols <- if ("' + sfx + '" != "") c(' + cols_r + ', paste0(' + cols_r + ', "' + sfx + '")) else ' + cols_r + '\n');
+                echo(out_name + ' <- head(' + out_name + '[, unique(preview_cols), drop = FALSE], 50)\n');
+            }
         }
     }
   
 
-
+function preview(){
+	
+    var levels = getValue("relevel_levels");
+    if (levels) {
+      var fn = "forcats::fct_relevel(__FCT__, " + levels + ")";
+      emitForcats("relevel_df", "relevel_factor", "relevel_sfx", "preview_data", fn, true);
+    }
+  
+}
 
 function preprocess(is_preview){
 	// add requirements etc. here
-	echo("require(forcats)\n");
+	if(is_preview) {
+		echo("if(!base::require(forcats)){stop(" + i18n("Preview not available, because package forcats is not installed or cannot be loaded.") + ")}\n");
+	} else {
+		echo("require(forcats)\n");
+	}
 }
 
 function calculate(is_preview){
@@ -61,27 +86,33 @@ function calculate(is_preview){
     var levels = getValue("relevel_levels");
     if (levels) {
       var fn = "forcats::fct_relevel(__FCT__, " + levels + ")";
-      emitForcats("relevel_df", "relevel_factor", "relevel_sfx", "factor.releveled", fn);
+      emitForcats("relevel_df", "relevel_factor", "relevel_sfx", "factor.releveled", fn, false);
     }
   
 }
 
 function printout(is_preview){
+	// read in variables from dialog
+
+
 	// printout the results
-	new Header(i18n("Manually Relevel results")).print();
-{
+	if(!is_preview) {
+		new Header(i18n("Manually Relevel results")).print();	
+	}{
         var save_name = getValue("relevel_save_obj.objectname");
         echo("rk.header(\"Factor releveled and saved as: " + save_name + "\", level=3);\n");
     }
   
-	//// save result object
-	// read in saveobject variables
-	var relevelSaveObj = getValue("relevel_save_obj");
-	var relevelSaveObjActive = getValue("relevel_save_obj.active");
-	var relevelSaveObjParent = getValue("relevel_save_obj.parent");
-	// assign object to chosen environment
-	if(relevelSaveObjActive) {
-		echo(".GlobalEnv$" + relevelSaveObj + " <- factor.releveled\n");
+	if(!is_preview) {
+		//// save result object
+		// read in saveobject variables
+		var relevelSaveObj = getValue("relevel_save_obj");
+		var relevelSaveObjActive = getValue("relevel_save_obj.active");
+		var relevelSaveObjParent = getValue("relevel_save_obj.parent");
+		// assign object to chosen environment
+		if(relevelSaveObjActive) {
+			echo(".GlobalEnv$" + relevelSaveObj + " <- factor.releveled\n");
+		}	
 	}
 
 }

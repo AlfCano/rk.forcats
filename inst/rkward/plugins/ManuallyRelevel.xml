@@ -21,6 +21,7 @@
 				<varslot id="relevel_factor" label="Factor variable(s) or vector" source="relevel_selector" required="true" multi="true" />
 				<input label="Levels to move to front (e.g., c('b', 'c'))" id="relevel_levels" />
 				<input label="New column suffix (Blank = overwrite, batch only)" id="relevel_sfx" />
+				<preview label="Preview" id="relevel_preview" mode="data" />
 				<saveobject label="Save result as" checkable="true" checked="true" initial="factor.releveled" id="relevel_save_obj" />
 			</column>
 		</row>

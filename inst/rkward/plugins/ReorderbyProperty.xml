@@ -26,6 +26,7 @@
 					<option label="Reverse order" value="fct_rev" />
 				</dropdown>
 				<input label="New column suffix (Blank = overwrite, batch only)" id="main_sfx" />
+				<preview label="Preview" id="main_preview" mode="data" />
 				<saveobject label="Save result as" checkable="true" checked="true" initial="factor.reordered" id="main_save_obj" />
 			</column>
 		</row>
